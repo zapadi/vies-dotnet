@@ -22,6 +22,9 @@ namespace Padi.Vies.Validators;
 /// </summary>
 internal sealed class EsVatValidator(string countryCode) : VatValidatorAbstract(countryCode)
 {
+    private const string Mod23Letters = "TRWAGMYFPDXBNJZSQVHLCKE";
+    private const string CifControlLetters = "JABCDEFGHI";
+
     protected override VatValidationResult OnValidate(string vat)
     {
         ReadOnlySpan<char> vatSpan = vat.AsSpan();
@@ -43,30 +46,109 @@ internal sealed class EsVatValidator(string countryCode) : VatValidatorAbstract(
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetAllDigitsMessage());
         }
 
-        // Pattern 1: Letter + 8 digits
-        if (char.IsLetter(firstChar) && char.IsDigit(lastChar))
+        // 1. DNI: 8 digits + Mod23 control letter
+        if (char.IsAsciiDigit(firstChar))
         {
-            return VatValidationResult.Success();
+            if (!char.IsAsciiDigit(lastChar) && IsValidDni(firstChar, middleDigits, lastChar))
+            {
+                return VatValidationResult.Success();
+            }
+            return InvalidChecksumOrFormat(vat);
         }
 
-        // Pattern 2: [A-HN-SW] + 7 digits + [A-J]
-        if (firstChar is >= 'A' and <= 'H' or >= 'N' and <= 'S' or 'W' && lastChar is >= 'A' and <= 'J')
+        // 2. NIE: [X, Y, Z] + 7 digits + Mod23 control letter
+        if (firstChar is 'X' or 'Y' or 'Z')
         {
-            return VatValidationResult.Success();
+            var niePrefixDigit = firstChar switch
+            {
+                'X' => '0',
+                'Y' => '1',
+                _ => '2',
+            };
+
+            if (!char.IsAsciiDigit(lastChar) && IsValidDni(niePrefixDigit, middleDigits, lastChar))
+            {
+                return VatValidationResult.Success();
+            }
+            return InvalidChecksumOrFormat(vat);
         }
 
-        // Pattern 3: [0-9YZ] + 7 digits + letter
-        if ((char.IsDigit(firstChar) || firstChar is 'Y' or 'Z') && char.IsLetter(lastChar))
-        {
-            return VatValidationResult.Success();
-        }
-
-        // Pattern 4: [KLMX] + 7 digits + letter
-        if (firstChar is 'K' or 'L' or 'M' or 'X' && char.IsLetter(lastChar))
+        // 3. Legal Entities (CIF) & Special NIFs (K, L, M)
+        if (IsValidCif(firstChar, middleDigits, lastChar))
         {
             return VatValidationResult.Success();
         }
 
         return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
     }
+
+    private static bool IsValidDni(char firstDigit, ReadOnlySpan<char> middleDigits, char controlLetter)
+    {
+        var number = firstDigit.ToInt();
+        for (var i = 0; i < middleDigits.Length; i++)
+        {
+            number = (number * 10) + (middleDigits[i].ToInt());
+        }
+
+        return Mod23Letters[number % 23] == controlLetter;
+    }
+
+    private static bool IsValidSpecialNif(ReadOnlySpan<char> middleDigits, char controlLetter)
+    {
+        var number = 0;
+        for (var i = 0; i < middleDigits.Length; i++)
+        {
+            number = (number * 10) + (middleDigits[i].ToInt());
+        }
+
+        return Mod23Letters[number % 23] == controlLetter;
+    }
+
+    private static bool IsValidCif(char prefix, ReadOnlySpan<char> digits, char controlChar)
+    {
+        var evenSum = 0;
+        var oddSum = 0;
+
+        for (var i = 0; i < digits.Length; i++)
+        {
+            var digit = digits[i].ToInt();
+
+            // 0-based index: even indices (0, 2, 4, 6) correspond to odd positions (1st, 3rd, 5th, 7th)
+            if ((i & 1) == 0)
+            {
+                var doubled = digit * 2;
+                oddSum += doubled >= 10 ? doubled - 9 : doubled;
+            }
+            else
+            {
+                evenSum += digit;
+            }
+        }
+
+        var total = evenSum + oddSum;
+        var checkDigit = (10 - (total % 10)) % 10;
+
+        var expectedDigitChar = (char)('0' + checkDigit);
+        var expectedLetterChar = CifControlLetters[checkDigit];
+
+        return prefix switch
+        {
+            // Must end with a digit
+            'A' or 'B' or 'E' or 'H' => controlChar == expectedDigitChar,
+
+            // Must end with a letter (includes K, L, M special NIFs)
+            'K' or 'L' or 'M' or 'N' or 'P' or 'Q' or 'R' or 'S' or 'W' =>
+                controlChar == expectedLetterChar,
+
+            // Can end with either a digit or a letter
+            'C' or 'D' or 'F' or 'G' or 'J' or 'U' or 'V' =>
+                controlChar == expectedDigitChar || controlChar == expectedLetterChar,
+
+            _ => false,
+        };
+    }
+
+    private VatValidationResult InvalidChecksumOrFormat(string vat) =>
+        VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
+
 }
