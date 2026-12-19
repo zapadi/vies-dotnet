@@ -1,16 +1,20 @@
 <Project>
     <PropertyGroup Label="Build">
-        <LangVersion>14</LangVersion>
-        <Nullable>enable</Nullable>
-        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-        <Features>strict</Features>
-        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-        <Deterministic>True</Deterministic>
-        <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-        <DebugType>embedded</DebugType>
-        <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
-        <PackageOutputPath>$(SolutionDir)/artifacts</PackageOutputPath>
+      <DebugType>embedded</DebugType>
+      <Deterministic>True</Deterministic>
+      <Nullable>enable</Nullable>
+      <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+      <Features>strict</Features>
+      <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+      <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+      <LangVersion>14</LangVersion>
+      <PackageOutputPath>$(SolutionDir)/artifacts</PackageOutputPath>
+      <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     </PropertyGroup>
+
+<!--  <PropertyGroup>-->
+<!--    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>-->
+<!--  </PropertyGroup>-->
 
   <PropertyGroup Label="Analyzers">
     <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
