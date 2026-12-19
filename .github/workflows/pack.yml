@@ -67,7 +67,7 @@ jobs:
 
     - name: Pack
       run: |
-        dotnet pack \
+        dotnet pack vies.slnx\
         --output ./artifacts \
         --configuration $BUILD_CONFIG \
         /p:PackageVersion=${{ env.VERSION }} \
