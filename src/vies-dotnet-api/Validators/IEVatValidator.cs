@@ -31,7 +31,7 @@ internal sealed class IeVatValidator(string countryCode) : VatValidatorAbstract(
         }
 
         var multiplier = 0;
-        Span<char> normalizedVat = stackalloc char[9];
+        Span<char> normalizedVat = stackalloc char[8];
 
         if (IsOldStyleFormat(vatSpan))
         {
@@ -44,20 +44,15 @@ internal sealed class IeVatValidator(string countryCode) : VatValidatorAbstract(
         {
             if (Is2013Format(vatSpan))
             {
-                multiplier = vatSpan[8] == 'H'
-                    ? 72
-                    : vatSpan[8] == 'A'
-                        ? 9
-                        : 0;
-
-                vatSpan.Slice(0, 7).CopyTo(normalizedVat);
+                multiplier = 9 * (vatSpan[8] == 'W' ? 0 : (vatSpan[8] - 'A' + 1));
+                vatSpan[..7].CopyTo(normalizedVat);
                 normalizedVat[7] = vatSpan[7];
             }
             else
             {
                 if (IsPre2013Format(vatSpan))
                 {
-                    vatSpan.Slice(0, 7).CopyTo(normalizedVat);
+                    vatSpan[..7].CopyTo(normalizedVat);
                     normalizedVat[7] = vatSpan[7];
                 }
                 else
@@ -67,54 +62,50 @@ internal sealed class IeVatValidator(string countryCode) : VatValidatorAbstract(
             }
         }
 
-        var sum = 0;
+        var sum = multiplier;
         for (var index = 0; index < 7; index++)
         {
-            if (!char.IsDigit(normalizedVat[index]))
-            {
-                return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidRangeDigitsMessage(1, 7));
-            }
-
             sum += normalizedVat[index].ToInt() * Multipliers[index];
         }
 
-        sum += multiplier;
         var checkDigit = sum % 23;
-        var expectedCheck = checkDigit == 0 ? 'W' : (char)(64 + checkDigit);
+        var expectedCheck = checkDigit == 0 ? 'W' : (char)('A' + checkDigit - 1);
 
         return ValidateChecksumDigit(vat, normalizedVat[7], expectedCheck);
     }
 
     /// <summary>
-    /// (1 digit + [letter/+/*] + 5 digits + letter)
+    /// 1 digit + [A-Z/+/*] + 5 digits + check letter [A-W]
     /// </summary>
     /// <param name="vat"></param>
     /// <returns></returns>
     private static bool IsOldStyleFormat(ReadOnlySpan<char> vat) =>
         vat.Length == 8
-        && char.IsDigit(vat[0])
-        && (char.IsLetter(vat[1]) || vat[1] is '+' or '*')
-        && char.IsLetter(vat[7])
+        && char.IsAsciiDigit(vat[0])
+        && (char.IsAsciiLetter(vat[1]) || vat[1] is '+' or '*')
+        && IsValidCheckLetter(vat[7])
         && vat[2..7].ContainsOnlyDigits();
 
     /// <summary>
-    /// 2013+ format (7 digits + letter + [AH])
+    /// 2013+ format (7 digits + check letter [A-W] + 2nd letter [A-W])
     /// </summary>
     /// <param name="vat"></param>
     /// <returns></returns>
     private static bool Is2013Format(ReadOnlySpan<char> vat) =>
         vat.Length == 9
-        && char.IsLetter(vat[7])
         && vat[..7].ContainsOnlyDigits()
-        && (vat[8] is 'A' or 'H');
+        && IsValidCheckLetter(vat[7])
+        && IsValidCheckLetter(vat[8]);
 
     /// <summary>
-    /// pre-2013 format (7 digits)
+    /// pre-2013 format (7 digits + check letter [A-W])
     /// </summary>
     /// <param name="vat"></param>
     /// <returns></returns>
     private static bool IsPre2013Format(ReadOnlySpan<char> vat) =>
         vat.Length == 8
-        && char.IsLetter(vat[7])
-        && vat[..7].ContainsOnlyDigits();
+        && vat[..7].ContainsOnlyDigits()
+        && IsValidCheckLetter(vat[7]);
+
+    private static bool IsValidCheckLetter(char c) => c is >= 'A' and <= 'W';
 }
