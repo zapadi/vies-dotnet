@@ -25,6 +25,9 @@ internal static class ViesExtensions
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsAsciiDigit(this char c) => (uint)(c - '0') <= 9;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsAsciiLetter(this char ch) => (uint)((ch | 0x20) - 'a') <= 25;
+
     public static string Sanitize(this string vatNumber)
     {
         if (string.IsNullOrWhiteSpace(vatNumber))
@@ -69,7 +72,7 @@ internal static class ViesExtensions
         for (var index = startPos; index < source.Length; index++)
         {
             var ch = source[index];
-            if (char.IsLetter(ch) || char.IsDigit(ch))
+            if (char.IsAsciiLetterOrDigit(ch) || ch is '+' or '*')
             {
                 count++;
             }
@@ -94,13 +97,16 @@ internal static class ViesExtensions
         for (var index = startPos; index < source.Length; index++)
         {
             var ch = source[index];
-            if (char.IsLetter(ch))
+            if (char.IsAsciiLetter(ch))
             {
                 destination[pos++] = (char)(ch & ~0x20);
             }
-            else if (char.IsDigit(ch))
+            else
             {
-                destination[pos++] = ch;
+                if (char.IsAsciiDigit(ch) || ch is '+' or '*')
+                {
+                    destination[pos++] = ch;
+                }
             }
         }
     }
