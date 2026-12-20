@@ -25,7 +25,7 @@ internal static class SpanExtensions
     {
         foreach (var ch in span)
         {
-            if (!char.IsDigit(ch))
+            if (!char.IsAsciiDigit(ch))
             {
                 return false;
             }
@@ -108,7 +108,7 @@ internal static class SpanExtensions
 
         for (var i = start; i < end; i++)
         {
-            if (!char.IsDigit(span[i]))
+            if (!char.IsAsciiDigit(span[i]))
             {
                 return false;
             }
