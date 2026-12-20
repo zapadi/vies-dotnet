@@ -43,27 +43,25 @@ internal sealed class NlVatValidator(string countryCode) : VatValidatorAbstract(
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidCharacterAtMessage(10, "'B'"));
         }
 
-        if (!char.IsDigit(vatSpan[10]) || !char.IsDigit(vatSpan[11]))
+        if (!char.IsAsciiDigit(vatSpan[10]) || !char.IsAsciiDigit(vatSpan[11]))
         {
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidNumberMessage());
         }
 
-        var sum = vatSpan.Sum(Multipliers);
-
-        // Old VAT numbers (pre-2020) - Modulus 11 test
-        var checkMod11 = sum % 11;
-        if (checkMod11 > 9)
+        // Sub-entity suffix after 'B' must be 01-99 ("00" is invalid) and base cannot be all zeros
+        if ((vatSpan[10] == '0' && vatSpan[11] == '0') || vatSpan[..9] is "000000000")
         {
-            checkMod11 = 0;
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
         }
 
-        var isValidMod11 = checkMod11 == vat[8].ToInt();
-        if (isValidMod11)
+        // Old VAT numbers (pre-2020) - Modulus 11 test (remainder 10 is invalid)
+        var sum = vatSpan[..8].Sum(Multipliers);
+        if ((sum % 11) == vatSpan[8].ToInt())
         {
             return VatValidationResult.Success();
         }
 
-        // New VAT numbers (post 2020) - Modulus 97 test
+        // New VAT numbers (post 2020) - IBAN-style Modulus 97 test
         Span<char> mod97Input = stackalloc char[17];
 
         ReadOnlySpan<char> nlValue = ['2','3','2','1'];
@@ -80,6 +78,6 @@ internal sealed class NlVatValidator(string countryCode) : VatValidatorAbstract(
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
         }
 
-        return ValidateChecksumDigit(vat, (long)nr % 97 == 1);
+        return ValidateChecksumDigit(vat, nr % 97 == 1);
     }
 }
