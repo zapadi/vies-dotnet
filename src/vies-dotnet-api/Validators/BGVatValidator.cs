@@ -53,6 +53,11 @@ internal sealed class BgVatValidator(string countryCode) : VatValidatorAbstract(
 
     private VatValidationResult Validate9DigitVat(string vat, ReadOnlySpan<char> vatSpan)
     {
+        if (vatSpan is "000000000")
+        {
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
+        }
+
         var sum = 0;
 
         for (var index = 0; index < 8; index++)
@@ -84,7 +89,32 @@ internal sealed class BgVatValidator(string countryCode) : VatValidatorAbstract(
         vatSpan.Slice(2, 2).TryConvertToInt(out var month);
         vatSpan.Slice(4, 2).TryConvertToInt(out var day);
 
+        // Normalize century offsets: +20 for 1800s, +40 for 2000s
+        if (month is >= 41 and <= 52)
+        {
+            month -= 40;
+        }
+        else
+        {
+            if (month is >= 21 and <= 32)
+            {
+                month -= 20;
+            }
+        }
+
         if (month is < 1 or > 12 || day is < 1 or > 31)
+        {
+            return null;
+        }
+
+        var maxDays = month switch
+        {
+            2 => 29,
+            4 or 6 or 9 or 11 => 30,
+            _ => 31,
+        };
+
+        if (day > maxDays)
         {
             return null;
         }
@@ -114,7 +144,7 @@ internal sealed class BgVatValidator(string countryCode) : VatValidatorAbstract(
 
     private static VatValidationResult? ValidateMiscellaneous(ReadOnlySpan<char> vatSpan)
     {
-        var sum = vatSpan.Sum(MultipliersMiscellaneous);
+        var sum = vatSpan[..9].Sum(MultipliersMiscellaneous);
 
         var checkDigit = sum % 11;
         if (checkDigit == 10)
