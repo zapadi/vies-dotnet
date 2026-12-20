@@ -35,7 +35,7 @@ internal sealed class XiVatValidator(string countryCode) : VatValidatorAbstract(
                 return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"GD code length must be 5 characters");
             }
 
-            if (!vatSpan[2..].TryConvertToInt(out var no))
+            if (!vatSpan[2..].ValidateAllDigits() || !vatSpan[2..].TryConvertToInt(out var no))
             {
                 return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"Invalid GD number format");
             }
@@ -52,7 +52,7 @@ internal sealed class XiVatValidator(string countryCode) : VatValidatorAbstract(
                 return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"HA code length must be 5 characters");
             }
 
-            if (!vatSpan[2..].TryConvertToInt(out var no))
+            if (!vatSpan[2..].ValidateAllDigits() || !vatSpan[2..].TryConvertToInt(out var no))
             {
                 return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"Invalid HA number format");
             }
@@ -64,16 +64,23 @@ internal sealed class XiVatValidator(string countryCode) : VatValidatorAbstract(
 
         if (vatSpan.Length is not 9 and not 12)
         {
-            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"Length must not be 9 or 12 characters");
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"Length must be 9 or 12 characters");
+        }
+
+        if (!vatSpan.ValidateAllDigits())
+        {
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, "All characters must be digits");
+        }
+
+        // All-zero base number is invalid (prevents XI000000000 from passing 0 % 97 == 0)
+        if (vatSpan[..7] is "0000000")
+        {
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
         }
 
         var total = 0;
         for (var i = 0; i < 7; i++)
         {
-            if (!char.IsDigit(vatSpan[i]))
-            {
-                return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat,"All characters must be digits");
-            }
             total += vatSpan[i].ToInt() * Multipliers[i];
         }
 
