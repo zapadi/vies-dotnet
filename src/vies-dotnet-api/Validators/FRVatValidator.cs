@@ -34,9 +34,20 @@ internal sealed class FrVatValidator(string countryCode) : VatValidatorAbstract(
         ReadOnlySpan<char> validationKey = vatSpan[..2];
         ReadOnlySpan<char> numericPart = vatSpan[2..];
 
+        if (!IsValidKeyChar(validationKey[0]) || !IsValidKeyChar(validationKey[1]))
+        {
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
+        }
+
         if(!numericPart.ValidateAllDigits())
         {
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, "Characters from position 3 onwards must be digits");
+        }
+
+        // Alphanumeric keys (at least one letter in [A-H, J-N, P-Z]) do not use the numeric Mod 97 key check
+        if (!validationKey.TryConvertToInt(out var keyValue))
+        {
+            return VatValidationResult.Success();
         }
 
         if (!numericPart.TryConvertToInt(out var numericValue))
@@ -44,14 +55,34 @@ internal sealed class FrVatValidator(string countryCode) : VatValidatorAbstract(
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, "Invalid numeric format for characters from position 3 onwards");
         }
 
-        // If key is not numeric, consider valid
-        if (!validationKey.TryConvertToInt(out var keyValue))
-        {
-            return VatValidationResult.Success();
-        }
-
         var checkDigit = (12 + 3 * (numericValue % 97)) % 97;
 
         return ValidateChecksumDigit(vat, keyValue, checkDigit);
+    }
+
+    private static bool IsValidKeyChar(char c) => char.IsAsciiDigit(c) || (c is >= 'A' and <= 'Z' and not ('I' or 'O'));
+
+    private static bool IsValidLuhn(ReadOnlySpan<char> digits)
+    {
+        var sum = 0;
+        var doubleDigit = false;
+
+        for (var i = digits.Length - 1; i >= 0; i--)
+        {
+            var digit = digits[i].ToInt();
+            if (doubleDigit)
+            {
+                digit *= 2;
+                if (digit > 9)
+                {
+                    digit -= 9;
+                }
+            }
+
+            sum += digit;
+            doubleDigit = !doubleDigit;
+        }
+
+        return sum % 10 == 0;
     }
 }

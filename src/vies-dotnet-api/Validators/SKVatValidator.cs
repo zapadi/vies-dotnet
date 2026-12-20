@@ -31,6 +31,11 @@ internal sealed class SkVatValidator(string countryCode) : VatValidatorAbstract(
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetLengthMessage(10));
         }
 
+        if (!vatSpan.ValidateAllDigits())
+        {
+            return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetAllDigitsMessage());
+        }
+
         if (vatSpan[0] is < '1' or > '9')
         {
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFirstDigitRangeMessage(1, 9));
@@ -42,11 +47,11 @@ internal sealed class SkVatValidator(string countryCode) : VatValidatorAbstract(
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidCharacterAtMessage(3, "different than '0', '1' and '5'"));
         }
 
-        if (!vatSpan.TryConvertToInt(out var nr))
+        if (!vatSpan.TryConvertToLong(out var nr))
         {
             return VatValidationDispatcher.InvalidVatFormat(CountryCode, vat, VatValidationErrorMessageHelper.GetInvalidFormatMessage());
         }
 
-        return ValidateChecksumDigit(vat, nr % 11, 0);
+        return ValidateChecksumDigit(vat, (int)(nr % 11), 0);
     }
 }
