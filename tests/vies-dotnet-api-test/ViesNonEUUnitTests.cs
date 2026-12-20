@@ -71,6 +71,6 @@ public sealed class ViesNonEUUnitTests
     public void Should_Validate_XI_Vat(string vatNumber, bool isValid)
     {
         VatValidationResult result = ViesManager.IsValid("XI", vatNumber);
-        Assert.Equal(isValid, result.IsValid);
+        Assert.True(result.IsValid == isValid, $"XI VAT '{vatNumber}' is {!isValid} and it should be {isValid}");
     }
 }
